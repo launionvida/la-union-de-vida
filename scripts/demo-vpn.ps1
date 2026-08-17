@@ -61,6 +61,13 @@ function Ensure-VpnKey {
     return $response.key
 }
 
+function Ensure-VpnToken {
+    param([string]$User)
+
+    $response = Invoke-VpnApi -Method 'POST' -Path '/api/tokens' -Body (@{ user = $User } | ConvertTo-Json -Compress)
+    return $response.token
+}
+
 function Get-VpnNodes {
     try {
         return @(Invoke-VpnApi -Method 'GET' -Path '/api/nodes')
@@ -94,7 +101,18 @@ function Ensure-VpnNode {
         allowed_ips = $AllowedIPs
     } | ConvertTo-Json -Compress
 
-    Invoke-VpnApi -Method 'POST' -Path '/api/nodes/register' -Body $payload | Out-Null
+    try {
+        $uri = "$BaseUri/api/nodes/register"
+        Invoke-RestMethod -Method 'POST' -Uri $uri -ContentType 'application/json' -Body $payload -ErrorAction Stop | Out-Null
+    }
+    catch {
+        $errMsg = $_.Exception.Message
+        if ($errMsg -like '*already registered*' -or $errMsg -like '*already exists*') {
+            Write-Host "Node $NodeID already registered, skipping."
+            return
+        }
+        throw
+    }
 }
 
 function Save-NodeConfig {
@@ -127,12 +145,33 @@ $nodePlan = @(
 )
 
 $createdFiles = @()
+
+# Create a token per user for authorized actions
+$userTokens = @{}
+foreach ($u in $users) {
+    $userTokens[$u] = Ensure-VpnToken -User $u
+}
 foreach ($item in $nodePlan) {
     $authKey = Ensure-VpnKey -User $item.User
-    Ensure-VpnNode -AuthKey $authKey -NodeID $item.NodeID -PublicKey $item.PublicKey -Name $item.Name -MachineType $item.MachineType -AllowedIPs $item.AllowedIPs
+    try {
+        Ensure-VpnNode -AuthKey $authKey -NodeID $item.NodeID -PublicKey $item.PublicKey -Name $item.Name -MachineType $item.MachineType -AllowedIPs $item.AllowedIPs
+    }
+    catch {
+        Write-Host "Warning: failed to register node $($item.NodeID): $($_.Exception.Message)"
+    }
 
     $target = Join-Path $OutputDir "$($item.NodeID).conf"
-    $createdFiles += Save-NodeConfig -NodeID $item.NodeID -OutputPath $target
+    try {
+        $token = $userTokens[$item.User]
+        $uri = "$BaseUri/api/nodes/$($item.NodeID)/wg"
+        $headers = @{ Authorization = "Bearer $token" }
+        $config = Invoke-RestMethod -Method 'GET' -Uri $uri -Headers $headers -ErrorAction Stop
+        Set-Content -Path $target -Value $config -Encoding UTF8
+        $createdFiles += $target
+    }
+    catch {
+        Write-Host "Warning: failed to save config for $($item.NodeID): $($_.Exception.Message)"
+    }
 }
 
 Write-Host 'Generated demo files:'

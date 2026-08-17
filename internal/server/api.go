@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 )
@@ -51,6 +52,11 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	switch {
+	case r.Method == http.MethodGet && r.URL.Path == "/health":
+		a.handleHealth(w, r)
+	case r.Method == http.MethodGet && r.URL.Path == "/metrics":
+		a.handleMetrics(w, r)
+    
 	case r.Method == http.MethodGet && r.URL.Path == "/api/users":
 		a.handleListUsers(w, r)
 	case r.Method == http.MethodPost && r.URL.Path == "/api/users":
@@ -76,6 +82,18 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.NotFound(w, r)
 	}
+}
+
+func (a *API) handleHealth(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"status": "ok", "nodes": a.server.CountNodes()})
+}
+
+func (a *API) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	// Very small metrics endpoint for demos
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	nodes := a.server.CountNodes()
+	_, _ = w.Write([]byte(fmt.Sprintf("vpn_nodes %d\n", nodes)))
 }
 
 func (a *API) isAuthorized(r *http.Request) bool {

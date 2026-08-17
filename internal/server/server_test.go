@@ -20,13 +20,13 @@ func TestCreateUserAndRegisterNode(t *testing.T) {
 	}
 
 	node, err := s.RegisterNode(NodeRegistration{
-		AuthKey:      key,
-		NodeID:       "node-100",
-		PublicKey:    "public-key-abc",
-		Name:         "srv-prod",
-		MachineType:  "linux",
-		LastSeen:     "2026-08-16T10:00:00Z",
-		AllowedIPs:   []string{"10.0.0.2/32"},
+		AuthKey:     key,
+		NodeID:      "node-100",
+		PublicKey:   "public-key-abc",
+		Name:        "srv-prod",
+		MachineType: "linux",
+		LastSeen:    "2026-08-16T10:00:00Z",
+		AllowedIPs:  []string{"10.0.0.2/32"},
 	})
 	if err != nil {
 		t.Fatalf("RegisterNode() error = %v", err)
@@ -47,23 +47,23 @@ func TestGeneratedConfigIncludesPeerInfo(t *testing.T) {
 	_, _ = s.CreateUser("team")
 	teamKey, _ := s.CreateAuthKey("team")
 	_, _ = s.RegisterNode(NodeRegistration{
-		AuthKey:      teamKey,
-		NodeID:       "node-200",
-		PublicKey:    "abc123",
-		Name:         "client-1",
-		MachineType:  "windows",
-		AllowedIPs:   []string{"10.0.0.3/32"},
+		AuthKey:     teamKey,
+		NodeID:      "node-200",
+		PublicKey:   "abc123",
+		Name:        "client-1",
+		MachineType: "windows",
+		AllowedIPs:  []string{"10.0.0.3/32"},
 	})
 
 	_, _ = s.CreateUser("ops")
 	opsKey, _ := s.CreateAuthKey("ops")
 	_, _ = s.RegisterNode(NodeRegistration{
-		AuthKey:      opsKey,
-		NodeID:       "node-201",
-		PublicKey:    "def456",
-		Name:         "client-2",
-		MachineType:  "linux",
-		AllowedIPs:   []string{"10.0.0.4/32"},
+		AuthKey:     opsKey,
+		NodeID:      "node-201",
+		PublicKey:   "def456",
+		Name:        "client-2",
+		MachineType: "linux",
+		AllowedIPs:  []string{"10.0.0.4/32"},
 	})
 
 	cfg, err := s.NodeConfig("node-200")
@@ -115,12 +115,12 @@ func TestNodeRegistrationHTTPFlow(t *testing.T) {
 	}
 
 	payload := map[string]interface{}{
-		"auth_key": keyResp.Key,
-		"node_id":  "node-10",
-		"public_key": "pub-10",
-		"name": "laptop-1",
+		"auth_key":     keyResp.Key,
+		"node_id":      "node-10",
+		"public_key":   "pub-10",
+		"name":         "laptop-1",
 		"machine_type": "linux",
-		"allowed_ips": []string{"10.0.0.10/32"},
+		"allowed_ips":  []string{"10.0.0.10/32"},
 	}
 	body, _ = json.Marshal(payload)
 	req = httptest.NewRequest(http.MethodPost, "/api/nodes/register", bytes.NewReader(body))
